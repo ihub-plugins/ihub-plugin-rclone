@@ -9,6 +9,7 @@ Mount rclone remotes (including encrypted `crypt` remotes) as local directories,
 ```bash
 ihub plugin install rclone
 ihub plugin install inkandcoin/ihub-plugin-rclone   # straight from the repository
+ihub plugin install ~/Projects/ihub-plugin-rclone --id rclone   # from a local checkout
 ihub rclone list
 ihub rclone status
 ihub rclone mount vault --read-only
