@@ -1,0 +1,230 @@
+{
+  "schema": 1,
+  "id": "rclone",
+  "name": "@name",
+  "icon": "rclone",
+  "description": "@description",
+  "keywords": "rclone 磁盘 挂载 mount 加密盘 crypt vault 网盘 webdav smb 远端",
+  "kind": "third-party",
+  "trust": "full",
+  "version": "0.1.0",
+  "min_ihub": "0.1.0",
+  "enable": {
+    "default": true
+  },
+  "faces": {
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/api/rclone",
+        "handler": "_route_status",
+        "params": []
+      },
+      {
+        "method": "POST",
+        "path": "/api/rclone/mount",
+        "handler": "_route_mount",
+        "params": [
+          {
+            "name": "payload",
+            "in": "body",
+            "fields": [
+              {
+                "name": "name",
+                "type": "str",
+                "help": "@param.name"
+              },
+              {
+                "name": "mountpoint",
+                "type": "str",
+                "default": "",
+                "help": "@param.mountpoint"
+              },
+              {
+                "name": "password",
+                "type": "str",
+                "default": "",
+                "help": "@param.password"
+              },
+              {
+                "name": "read_only",
+                "type": "bool",
+                "default": false,
+                "help": "@param.read_only"
+              },
+              {
+                "name": "allow_non_empty",
+                "type": "bool",
+                "default": false,
+                "help": "@param.allow_non_empty"
+              },
+              {
+                "name": "extra",
+                "type": "str",
+                "default": "",
+                "help": "@param.extra"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/rclone/umount",
+        "handler": "_route_umount",
+        "params": [
+          {
+            "name": "payload",
+            "in": "body",
+            "fields": [
+              {
+                "name": "name",
+                "type": "str",
+                "help": "@param.remote"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/rclone/probe",
+        "handler": "_route_probe",
+        "params": [
+          {
+            "name": "payload",
+            "in": "body",
+            "fields": [
+              {
+                "name": "name",
+                "type": "str",
+                "help": "@param.remote"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "mcp": [
+      {
+        "name": "rclone_status",
+        "description": "@mcp.status.description",
+        "params": [],
+        "handler": "status"
+      },
+      {
+        "name": "rclone_probe",
+        "description": "@mcp.probe.description",
+        "params": [
+          {
+            "name": "name",
+            "type": "str",
+            "help": "@param.remote"
+          }
+        ],
+        "handler": "probe"
+      },
+      {
+        "name": "rclone_umount",
+        "description": "@mcp.umount.description",
+        "params": [
+          {
+            "name": "name",
+            "type": "str",
+            "help": "@param.remote"
+          }
+        ],
+        "handler": "umount"
+      }
+    ],
+    "cli": {
+      "command": "rclone",
+      "help": "@cli.help",
+      "subcommands": [
+        {
+          "name": "list",
+          "help": "@cli.list",
+          "params": [],
+          "handler": "_cli_list"
+        },
+        {
+          "name": "status",
+          "help": "@cli.status",
+          "params": [],
+          "handler": "_cli_status"
+        },
+        {
+          "name": "mount",
+          "help": "@cli.mount",
+          "params": [
+            {
+              "name": "name",
+              "type": "str",
+              "positional": true,
+              "help": "@cli.param.name"
+            },
+            {
+              "name": "dir",
+              "type": "str",
+              "help": "@cli.param.mountpoint"
+            },
+            {
+              "name": "read_only",
+              "type": "bool",
+              "default": false,
+              "help": "@cli.param.read_only"
+            },
+            {
+              "name": "allow_non_empty",
+              "type": "bool",
+              "default": false,
+              "help": "@cli.param.allow_non_empty"
+            },
+            {
+              "name": "password_stdin",
+              "type": "bool",
+              "default": false,
+              "help": "@cli.param.password_stdin"
+            },
+            {
+              "name": "extra",
+              "type": "str",
+              "help": "@cli.param.extra"
+            }
+          ],
+          "handler": "_cli_mount"
+        },
+        {
+          "name": "umount",
+          "help": "@cli.umount",
+          "params": [
+            {
+              "name": "name",
+              "type": "str",
+              "positional": true,
+              "help": "@cli.param.remote"
+            }
+          ],
+          "handler": "_cli_umount"
+        },
+        {
+          "name": "probe",
+          "help": "@cli.probe",
+          "params": [
+            {
+              "name": "name",
+              "type": "str",
+              "positional": true,
+              "help": "@cli.param.remote"
+            }
+          ],
+          "handler": "_cli_probe"
+        }
+      ]
+    }
+  },
+  "presentation": {
+    "launcher": true,
+    "panel": "panel/index.html"
+  }
+}

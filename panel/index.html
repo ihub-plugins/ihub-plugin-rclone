@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rclone</title>
+<style>
+  :root {
+    --bg: #0f1115; --surface: #171a21; --surface2: #1f242d; --border: #2a303c;
+    --ink: #eef1f6; --ink2: #9aa3b2; --ink3: #6c7585; --accent: #4f8cff;
+    --ok: #34d399; --warn: #fbbf24; --bad: #f87171;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f6f7f9; --surface: #ffffff; --surface2: #f0f2f5; --border: #e2e6ed;
+      --ink: #111827; --ink2: #4b5563; --ink3: #9ca3af; --accent: #2563eb;
+      --ok: #059669; --warn: #d97706; --bad: #dc2626;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  h2 { font-size: 14px; margin: 0 0 10px; }
+  .muted { color: var(--ink2); font-size: 12px; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; background: var(--surface2); color: var(--ink2); border: 1px solid var(--border); }
+  .badge.ok { color: var(--ok); border-color: var(--ok); }
+  .badge.bad { color: var(--bad); border-color: var(--bad); }
+  button { cursor: pointer; border: 1px solid var(--border); background: var(--surface2); color: var(--ink); border-radius: 7px; padding: 5px 10px; font-size: 12px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  input { background: var(--surface2); border: 1px solid var(--border); color: var(--ink); border-radius: 7px; padding: 6px 8px; font-size: 12px; width: 100%; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 8px; }
+  .note { padding: 8px 12px; border-radius: 8px; background: var(--surface2); border: 1px solid var(--border); margin-bottom: 12px; font-size: 12px; }
+  .note.err { border-color: var(--bad); color: var(--bad); }
+  .remote { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; background: var(--surface2); }
+  label.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink2); }
+  label.chk input { width: auto; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const I18N = {
+  en: {
+    loading: 'Loading rclone status…',
+    notInstalled: 'rclone is not installed on this machine.',
+    refresh: 'Refresh',
+    remotes: 'Remotes',
+    noRemotes: 'No remotes configured in rclone.conf.',
+    mounted: 'Mounted',
+    notMounted: 'Not mounted',
+    mount: 'Mount',
+    unmount: 'Unmount',
+    probe: 'Probe',
+    mountpoint: 'Mount point (optional)',
+    password: 'Crypt password (plaintext, env only)',
+    extra: 'Extra args (optional)',
+    readOnly: 'Read-only',
+    allowNonEmpty: 'Allow non-empty',
+    confirmMount: 'Confirm mount',
+    cancel: 'Cancel',
+    encrypted: 'Encrypted',
+    untracked: 'Untracked mounts',
+  },
+  zh: {
+    loading: '读取挂载状态…',
+    notInstalled: '本机未安装 rclone。',
+    refresh: '刷新',
+    remotes: '配置中的远端',
+    noRemotes: 'rclone 配置中还没有远端。',
+    mounted: '已挂载',
+    notMounted: '未挂载',
+    mount: '挂载',
+    unmount: '卸载',
+    probe: '探测',
+    mountpoint: '挂载目录（留空使用默认）',
+    password: '加密密码（明文，仅用于本次环境变量）',
+    extra: '附加参数（可选）',
+    readOnly: '只读挂载',
+    allowNonEmpty: '允许非空目录',
+    confirmMount: '确认挂载',
+    cancel: '取消',
+    encrypted: '加密盘',
+    untracked: '未纳管挂载',
+  }
+};
+
+let lang = 'en';
+let state = null;
+let mountTarget = null;
+let note = '';
+let isErr = false;
+let busy = false;
+
+function t(k) { return (I18N[lang] || I18N.en)[k] || k; }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.hint ? `${data.error} (${data.hint})` : (data.error || `HTTP ${res.status}`));
+  }
+  return data;
+}
+
+async function load() {
+  try {
+    state = await api('/api/rclone');
+    isErr = false;
+  } catch (e) {
+    note = e.message;
+    isErr = true;
+  }
+  render();
+}
+
+async function doAction(path, body) {
+  busy = true; note = ''; isErr = false; render();
+  try {
+    const res = await api(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (res.status) state = { ok: true, ...res.status };
+    else await load();
+    mountTarget = null;
+    if (res.probe) {
+      const p = res.probe;
+      note = `${p.name}: ${p.dirs ?? 0} dirs / ${p.files ?? 0} files (${p.elapsed_ms ?? 0}ms)`;
+    }
+  } catch (e) {
+    note = e.message; isErr = true;
+  } finally {
+    busy = false; render();
+  }
+}
+
+function render() {
+  const root = document.getElementById('app');
+  if (!state) {
+    root.innerHTML = `<div class="card muted">${esc(t('loading'))}</div>`;
+    return;
+  }
+  const installed = state.rclone && state.rclone.installed;
+  const remotes = state.remotes || [];
+  const mountsByName = new Map((state.mounts || []).map(m => [m.name, m]));
+  const untracked = state.untracked || [];
+
+  let html = `<div class="row" style="margin-bottom:12px">
+    <div class="muted">${installed ? `rclone ${esc(state.rclone.version || '')} · <code>${esc(state.config_path || '')}</code>` : esc(t('notInstalled'))}</div>
+    <button onclick="load()" ${busy ? 'disabled' : ''}>${esc(t('refresh'))}</button>
+  </div>`;
+
+  if (note) html += `<div class="note ${isErr ? 'err' : ''}">${esc(note)}</div>`;
+
+  html += `<div class="card"><h2>${esc(t('remotes'))}</h2>`;
+  if (!remotes.length) {
+    html += `<div class="muted">${esc(t('noRemotes'))}</div>`;
+  } else {
+    for (const r of remotes) {
+      const m = mountsByName.get(r.name);
+      const isMounted = m && m.mounted;
+      html += `<div class="remote">
+        <div class="row">
+          <div>
+            <strong>${esc(r.name)}</strong>
+            <span class="badge">${esc(r.type)}</span>
+            ${r.encrypted ? `<span class="badge">${esc(t('encrypted'))}</span>` : ''}
+            <span class="badge ${isMounted ? 'ok' : ''}">${esc(isMounted ? t('mounted') : t('notMounted'))}</span>
+          </div>
+          <div class="row">
+            ${isMounted ? `
+              <button onclick="doAction('/api/rclone/probe', {name: ${JSON.stringify(r.name)}})" ${busy ? 'disabled' : ''}>${esc(t('probe'))}</button>
+              <button onclick="doAction('/api/rclone/umount', {name: ${JSON.stringify(r.name)}})" ${busy ? 'disabled' : ''}>${esc(t('unmount'))}</button>
+            ` : `
+              <button class="primary" onclick="mountTarget = ${JSON.stringify(r.name)}; render()" ${busy || !installed ? 'disabled' : ''}>${esc(t('mount'))}</button>
+            `}
+          </div>
+        </div>
+        ${m ? `<div class="muted" style="margin-top:6px"><code>${esc(m.mountpoint)}</code> · PID ${esc(m.pid || '—')}</div>` : ''}
+        ${mountTarget === r.name ? `
+          <form onsubmit="event.preventDefault(); submitMount(${JSON.stringify(r.name)}, this)" style="margin-top:10px">
+            <div class="grid">
+              <input name="mountpoint" placeholder="${esc(t('mountpoint'))}" />
+              ${r.needs_password ? `<input name="password" type="password" placeholder="${esc(t('password'))}" />` : ''}
+              <input name="extra" placeholder="${esc(t('extra'))}" />
+            </div>
+            <div class="row" style="margin-top:8px">
+              <div class="row">
+                <label class="chk"><input type="checkbox" name="read_only" /> ${esc(t('readOnly'))}</label>
+                <label class="chk"><input type="checkbox" name="allow_non_empty" /> ${esc(t('allowNonEmpty'))}</label>
+              </div>
+              <div class="row">
+                <button type="button" onclick="mountTarget = null; render()">${esc(t('cancel'))}</button>
+                <button type="submit" class="primary" ${busy ? 'disabled' : ''}>${esc(t('confirmMount'))}</button>
+              </div>
+            </div>
+          </form>
+        ` : ''}
+      </div>`;
+    }
+  }
+  html += `</div>`;
+
+  if (untracked.length) {
+    html += `<div class="card"><h2>${esc(t('untracked'))}</h2>`;
+    for (const u of untracked) {
+      html += `<div class="muted"><code>${esc(u.mountpoint || u.source || '')}</code></div>`;
+    }
+    html += `</div>`;
+  }
+  root.innerHTML = html;
+}
+
+function submitMount(name, form) {
+  doAction('/api/rclone/mount', {
+    name,
+    mountpoint: form.mountpoint.value.trim(),
+    password: form.password ? form.password.value : '',
+    extra: form.extra.value.trim(),
+    read_only: form.read_only.checked,
+    allow_non_empty: form.allow_non_empty.checked,
+  });
+}
+
+(async () => {
+  try {
+    const s = await api('/api/settings');
+    if (s && s.settings && String(s.settings.language || '').startsWith('zh')) lang = 'zh';
+  } catch {}
+  await load();
+})();
+</script>
+</body>
+</html>
