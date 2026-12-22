@@ -4,6 +4,10 @@
   "cli.rclone.not_installed_hint": "brew install rclone（挂载还需要 macFUSE / FUSE-T；本机已有 FUSE-T 就能直接挂）",
   "cli.rclone.config_unreadable": "rclone 配置读不出来：{error}",
   "cli.rclone.config_unreadable_hint": "看下 {path} 是不是合法的 INI（`rclone config file` 会报它用的是哪个）",
+  "cli.rclone.open_config_missing": "配置文件不存在：{path}",
+  "cli.rclone.open_config_missing_hint": "可以用 `rclone config` 创建并编辑它",
+  "cli.rclone.open_config_failed": "打不开配置文件：{error}",
+  "cli.rclone.open_config_failed_hint": "手动打开：{path}",
   "cli.rclone.no_such_remote": "配置里没有这个远端：{name}",
   "cli.rclone.no_such_remote_hint": "`ihub rclone list` 看有哪些（改配置用 `rclone config`）",
   "cli.rclone.no_such_remote_mount_hint": "`ihub rclone list` 看有哪些；要加远端用 `rclone config`",
@@ -140,5 +144,12 @@
   "tile.mounts.title": "rclone 挂载",
   "rclone.status.not_installed": "没装 rclone",
   "rclone.status.mounted": "已挂 {count} 个",
-  "rclone.status.none": "未挂载"
+  "rclone.status.none": "未挂载",
+  "param.password2": "第二个密码（crypt 的 salt；明文，仅本次使用）",
+  "cli.param.password2_stdin": "从标准输入读第二个密码（crypt 的 salt；绝不进 argv）",
+  "cli.rclone.mount_not_open": "{name} 现在没挂着",
+  "cli.rclone.mount_not_open_hint": "先挂载再打开挂载文件夹（{name}）",
+  "cli.rclone.mount_point_missing": "挂载文件夹不存在：{path}",
+  "cli.rclone.open_mount_failed": "打不开挂载文件夹：{error}",
+  "cli.rclone.open_mount_failed_hint": "手动打开：{path}"
 }

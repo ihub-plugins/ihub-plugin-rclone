@@ -228,12 +228,14 @@ def read_remotes() -> list[dict[str, Any]]:
         kind = section.get("type", "")
         keys = set(section)
         needs_password = kind == "crypt" and not section.get("password")
+        needs_password2 = kind == "crypt" and not section.get("password2")
         rows.append(
             {
                 "name": name,
                 "type": kind or t("cli.rclone.no_type"),
                 "encrypted": kind == "crypt",
                 "needs_password": needs_password,
+                "needs_password2": needs_password2,
                 "target": section.get("remote") or section.get("host") or section.get("provider") or "",
                 "stored_secret": bool(keys & {"password", "pass", "secret_access_key", "key_file"}),
             }
@@ -860,6 +862,7 @@ def mount(
     *,
     mountpoint: str | None = None,
     password: str | None = None,
+    password2: str | None = None,
     read_only: bool = False,
     allow_non_empty: bool = False,
     extra_args: list[str] | None = None,
@@ -961,6 +964,11 @@ def mount(
         # logs. The plaintext must first become the obscured form (rclone only accepts that), and that
         # step also happens in this process, never through a command line.
         env[env_key] = obscure(password)
+    env_key2 = password_env_name(name, "password2")
+    if password2 and remote["encrypted"]:
+        # rclone crypt's optional second password (salt) — same rules as the first: plaintext in,
+        # obscured value straight into the child's environment, never argv/disk/logs.
+        env[env_key2] = obscure(password2)
 
     preflight_note = ""
     try:
@@ -975,6 +983,7 @@ def mount(
                           hint=t("cli.rclone.mount_timeout_hint", name=name)) from None
     finally:
         env.pop(env_key, None)
+        env.pop(env_key2, None)
 
     output = ((result.stdout or "") + (result.stderr or "")).strip()
     if result.returncode != 0:
@@ -1441,8 +1450,11 @@ def _cli_list(as_json: bool) -> int:
 def _cli_mount(args: Any) -> int:
     name = args.name
     password = None
+    password2 = None
     if getattr(args, "password_stdin", False):
         password = _read_password_from_stdin()
+    if getattr(args, "password2_stdin", False):
+        password2 = _read_password_from_stdin()
     elif any(row["name"] == name and row["needs_password"] for row in read_remotes()):
         if sys.stdin.isatty():
             password = getpass.getpass(t("cli.rclone.password_prompt"))
@@ -1450,18 +1462,20 @@ def _cli_mount(args: Any) -> int:
             print(t("cli.rclone.no_tty", name=name))
             print(t("cli.rclone.no_tty_hint"))
             return 1
-    if password and looks_obscured(password):
+    if (password and looks_obscured(password)) or (password2 and looks_obscured(password2)):
         print(t("cli.rclone.obscure_warning_1"))
         print(t("cli.rclone.obscure_warning_2"))
     record = mount(
         name,
         mountpoint=getattr(args, "dir", None),
         password=password,
+        password2=password2,
         extra_args=split_extra_args(getattr(args, "extra", None)),
         read_only=bool(getattr(args, "read_only", False)),
         allow_non_empty=bool(getattr(args, "allow_non_empty", False)),
     )
     password = None
+    password2 = None
     print(t("cli.rclone.mounted_ok", name=record['name'], mountpoint=record['mountpoint'],
               pid=record['pid'] or '—', cache=record['cache']))
     print(t("cli.rclone.umount_command", name=record["name"]))

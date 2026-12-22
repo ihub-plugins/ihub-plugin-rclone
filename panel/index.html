@@ -27,6 +27,7 @@
     }
   }
   * { box-sizing: border-box; }
+  #app { max-width: 680px; margin: 0 auto; }
   body { margin: 0; padding: 16px; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
@@ -39,13 +40,37 @@
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   button:disabled { opacity: .5; cursor: default; }
   input { background: var(--surface2); border: 1px solid var(--border); color: var(--ink); border-radius: 7px; padding: 6px 8px; font-size: 12px; width: 100%; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 8px; }
+  [hidden] { display: none !important; }
+  .fields { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .opt { display: flex; flex-direction: column; gap: 4px; }
+  .opt-check { display: inline-flex; align-items: center; gap: 6px; width: fit-content; font-size: 12px; color: var(--ink2); cursor: pointer; }
+  .opt-check input { width: auto; }
   .note { padding: 8px 12px; border-radius: 8px; background: var(--surface2); border: 1px solid var(--border); margin-bottom: 12px; font-size: 12px; }
   .note.err { border-color: var(--bad); color: var(--bad); }
-  .remote { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; background: var(--surface2); }
+  .remote { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: var(--surface2); transition: border-color .15s, background .15s; }
+  .remote.expandable:hover { border-color: var(--accent); }
+  .remote-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .remote-head-main { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .remote-head-main.clickable { cursor: pointer; user-select: none; }
+  .expand-hint { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink3); }
+  .remote-head-main.clickable:hover .expand-hint { color: var(--accent); }
+  .chev { display: inline-block; font-size: 14px; line-height: 1; transition: transform .15s; }
+  .chev.open { transform: rotate(90deg); }
   label.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink2); }
   label.chk input { width: auto; }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+  .footer { margin-top: 14px; font-size: 11px; color: var(--ink3); }
+  button.link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
+  button.link:hover { text-decoration: underline; }
+  button.link code { color: inherit; }
+  .modal-backdrop { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .45); }
+  .modal { width: min(360px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
+  .modal h3 { margin: 0 0 12px; font-size: 14px; }
+  .modal .fields { margin-top: 0; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .modal-error { margin-top: 10px; font-size: 12px; color: var(--bad); }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12px; color: var(--ink2); }
 </style>
 </head>
 <body>
@@ -62,16 +87,24 @@ const I18N = {
     notMounted: 'Not mounted',
     mount: 'Mount',
     unmount: 'Unmount',
-    probe: 'Probe',
     mountpoint: 'Mount point (optional)',
+    labelPassword: 'Crypt password',
+    labelPassword2: 'Second password / salt',
     password: 'Crypt password (plaintext, env only)',
+    password2: 'Second crypt password / salt (optional, plaintext, env only)',
     extra: 'Extra args (optional)',
     readOnly: 'Read-only',
-    allowNonEmpty: 'Allow non-empty',
-    confirmMount: 'Confirm mount',
+    mountSettings: 'Mount settings',
+    mountTitle: 'Mount {name}',
+    confirm: 'Confirm',
     cancel: 'Cancel',
+    needPassword2: 'Second password (salt)',
+    openFolder: 'Open',
+    allowNonEmpty: 'Allow non-empty',
     encrypted: 'Encrypted',
     untracked: 'Untracked mounts',
+    optMountpoint: 'Custom mount point',
+    optExtra: 'Extra args',
   },
   zh: {
     loading: '读取挂载状态…',
@@ -83,28 +116,68 @@ const I18N = {
     notMounted: '未挂载',
     mount: '挂载',
     unmount: '卸载',
-    probe: '探测',
     mountpoint: '挂载目录（留空使用默认）',
+    labelPassword: '加密密码',
+    labelPassword2: '第二密码 / salt',
     password: '加密密码（明文，仅用于本次环境变量）',
+    password2: '第二密码 / salt（可选，明文，仅用于本次环境变量）',
     extra: '附加参数（可选）',
     readOnly: '只读挂载',
-    allowNonEmpty: '允许非空目录',
-    confirmMount: '确认挂载',
+    mountSettings: '挂载设置',
+    mountTitle: '挂载 {name}',
+    confirm: '确认',
     cancel: '取消',
+    needPassword2: '需要第二个密码 / salt',
+    openFolder: '打开',
+    allowNonEmpty: '允许非空目录',
     encrypted: '加密盘',
     untracked: '未纳管挂载',
+    optMountpoint: '自定义挂载点',
+    optExtra: '附加参数',
   }
 };
 
 let lang = 'en';
 let state = null;
 let mountTarget = null;
+let modal = null;
 let note = '';
 let isErr = false;
 let busy = false;
 
 function t(k) { return (I18N[lang] || I18N.en)[k] || k; }
+function fmt(k, vals) { return t(k).replace(/\{(\w+)\}/g, (_, n) => (vals[n] ?? '')); }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+const OPT_STORAGE_KEY = 'rclone.mount-options';
+let optState = {};
+try { optState = JSON.parse(localStorage.getItem(OPT_STORAGE_KEY) || '{}') || {}; } catch {}
+function optKey(name, field) { return `${name}:${field}`; }
+function optOn(name, field) { return !!optState[optKey(name, field)]; }
+function setOptOn(name, field, on) {
+  optState[optKey(name, field)] = !!on;
+  try { localStorage.setItem(OPT_STORAGE_KEY, JSON.stringify(optState)); } catch {}
+}
+const VALUE_STORAGE_KEY = 'rclone.mount-values';
+let valueState = {};
+try { valueState = JSON.parse(localStorage.getItem(VALUE_STORAGE_KEY) || '{}') || {}; } catch {}
+function valueKey(name, field) { return `${name}:${field}`; }
+function savedVal(name, field, missing) {
+  const key = valueKey(name, field);
+  return Object.prototype.hasOwnProperty.call(valueState, key) ? valueState[key] : missing;
+}
+function setSavedVal(name, field, value) {
+  valueState[valueKey(name, field)] = value;
+  try { localStorage.setItem(VALUE_STORAGE_KEY, JSON.stringify(valueState)); } catch {}
+}
+function optField(name, field, labelKey, placeholderKey, type) {
+  const on = optOn(name, field);
+  const val = savedVal(name, field, '');
+  return `<div class="opt">
+    <label class="opt-check"><input type="checkbox" data-opt-toggle="${field}" data-name="${esc(name)}" ${on ? 'checked' : ''} /> ${esc(t(labelKey))}</label>
+    <input name="${field}"${type ? ` type="${type}"` : ''} placeholder="${esc(t(placeholderKey))}" value="${esc(val)}" ${on ? '' : 'hidden'} />
+  </div>`;
+}
 
 async function api(path, opts) {
   const res = await fetch(path, opts);
@@ -137,10 +210,7 @@ async function doAction(path, body) {
     if (res.status) state = { ok: true, ...res.status };
     else await load();
     mountTarget = null;
-    if (res.probe) {
-      const p = res.probe;
-      note = `${p.name}: ${p.dirs ?? 0} dirs / ${p.files ?? 0} files (${p.elapsed_ms ?? 0}ms)`;
-    }
+    if (path === '/api/rclone/mount') await openMountpoint(body.name);
   } catch (e) {
     note = e.message; isErr = true;
   } finally {
@@ -160,7 +230,7 @@ function render() {
   const untracked = state.untracked || [];
 
   let html = `<div class="row" style="margin-bottom:12px">
-    <div class="muted">${installed ? `rclone ${esc(state.rclone.version || '')} · <code>${esc(state.config_path || '')}</code>` : esc(t('notInstalled'))}</div>
+    <div class="muted">${installed ? '' : esc(t('notInstalled'))}</div>
     <button data-action="refresh" ${busy ? 'disabled' : ''}>${esc(t('refresh'))}</button>
   </div>`;
 
@@ -173,39 +243,36 @@ function render() {
     for (const r of remotes) {
       const m = mountsByName.get(r.name);
       const isMounted = m && m.mounted;
-      html += `<div class="remote">
-        <div class="row">
-          <div>
-            <strong>${esc(r.name)}</strong>
-            <span class="badge">${esc(r.type)}</span>
-            ${r.encrypted ? `<span class="badge">${esc(t('encrypted'))}</span>` : ''}
-            <span class="badge ${isMounted ? 'ok' : ''}">${esc(isMounted ? t('mounted') : t('notMounted'))}</span>
+      const expanded = mountTarget === r.name;
+      const canExpand = !isMounted && installed;
+      html += `<div class="remote${canExpand ? ' expandable' : ''}">
+        <div class="remote-head">
+          <div class="remote-head-main${canExpand ? ' clickable' : ''}"${canExpand ? ` data-action="toggle-mount" data-name="${esc(r.name)}" role="button" tabindex="0" aria-expanded="${expanded}"` : ''}>
+            <div>
+              <strong>${esc(r.name)}</strong>
+              <span class="badge">${esc(r.type)}</span>
+              ${r.encrypted ? `<span class="badge">${esc(t('encrypted'))}</span>` : ''}
+              <span class="badge ${isMounted ? 'ok' : ''}">${esc(isMounted ? t('mounted') : t('notMounted'))}</span>
+            </div>
+            ${canExpand ? `<span class="expand-hint">${esc(t('mountSettings'))}<span class="chev${expanded ? ' open' : ''}">›</span></span>` : ''}
           </div>
-          <div class="row">
-            ${isMounted ? `
-              <button data-action="probe" data-name="${esc(r.name)}" ${busy ? 'disabled' : ''}>${esc(t('probe'))}</button>
+          ${isMounted ? `<div class="row">
+              <button data-action="open-mountpoint" data-name="${esc(r.name)}" ${busy ? 'disabled' : ''}>${esc(t('openFolder'))}</button>
               <button data-action="umount" data-name="${esc(r.name)}" ${busy ? 'disabled' : ''}>${esc(t('unmount'))}</button>
-            ` : `
-              <button class="primary" data-action="open-mount" data-name="${esc(r.name)}" ${busy || !installed ? 'disabled' : ''}>${esc(t('mount'))}</button>
-            `}
-          </div>
+            </div>` : canExpand && !expanded ? `<button class="primary" data-action="quick-mount" data-name="${esc(r.name)}" ${busy || !installed ? 'disabled' : ''}>${esc(t('mount'))}</button>` : ''}
         </div>
         ${m ? `<div class="muted" style="margin-top:6px"><code>${esc(m.mountpoint)}</code> · PID ${esc(m.pid || '—')}</div>` : ''}
-        ${mountTarget === r.name ? `
-          <form data-mount-form data-name="${esc(r.name)}" style="margin-top:10px">
-            <div class="grid">
-              <input name="mountpoint" placeholder="${esc(t('mountpoint'))}" />
-              ${r.needs_password ? `<input name="password" type="password" placeholder="${esc(t('password'))}" />` : ''}
-              <input name="extra" placeholder="${esc(t('extra'))}" />
+        ${expanded ? `
+          <form data-config-form data-name="${esc(r.name)}" style="margin-top:10px">
+            <div class="fields">
+              ${optField(r.name, 'mountpoint', 'optMountpoint', 'mountpoint')}
+              ${optField(r.name, 'extra', 'optExtra', 'extra')}
+              ${r.encrypted ? `<label class="chk"><input type="checkbox" name="need_password2" ${savedVal(r.name, 'need_password2', false) ? 'checked' : ''} /> ${esc(t('needPassword2'))}</label>` : ''}
             </div>
-            <div class="row" style="margin-top:8px">
-              <div class="row">
-                <label class="chk"><input type="checkbox" name="read_only" /> ${esc(t('readOnly'))}</label>
-                <label class="chk"><input type="checkbox" name="allow_non_empty" /> ${esc(t('allowNonEmpty'))}</label>
-              </div>
-              <div class="row">
-                <button type="button" data-action="cancel-mount">${esc(t('cancel'))}</button>
-                <button type="submit" class="primary" ${busy ? 'disabled' : ''}>${esc(t('confirmMount'))}</button>
+            <div class="row" style="margin-top:8px; gap:8px; align-items:flex-start;">
+              <div class="row" style="gap:8px; align-items:flex-start;">
+                <label class="chk"><input type="checkbox" name="read_only" ${savedVal(r.name, 'read_only', false) ? 'checked' : ''} /> ${esc(t('readOnly'))}</label>
+                <label class="chk"><input type="checkbox" name="allow_non_empty" ${savedVal(r.name, 'allow_non_empty', false) ? 'checked' : ''} /> ${esc(t('allowNonEmpty'))}</label>
               </div>
             </div>
           </form>
@@ -222,53 +289,219 @@ function render() {
     }
     html += `</div>`;
   }
+
+  if (installed) {
+    const version = state.rclone.version || '';
+    const config = state.rclone.config || '';
+    html += `<div class="footer muted">${esc(version)}${config ? ` · <button type="button" class="link" data-action="open-config" title="${esc(config)}"><code>${esc(config)}</code></button>` : ''}</div>`;
+  }
+  if (modal) html += renderModal();
   root.innerHTML = html;
 }
 
-function submitMount(name, form) {
-  const field = (n) => form.querySelector(`[name="${n}"]`);
-  const mountpoint = field('mountpoint');
-  const password = field('password');
-  const extra = field('extra');
-  const readOnly = field('read_only');
-  const allowNonEmpty = field('allow_non_empty');
-  doAction('/api/rclone/mount', {
-    name,
-    mountpoint: mountpoint ? mountpoint.value.trim() : '',
-    password: password ? password.value : '',
-    extra: extra ? extra.value.trim() : '',
-    read_only: !!(readOnly && readOnly.checked),
-    allow_non_empty: !!(allowNonEmpty && allowNonEmpty.checked),
+function renderModal() {
+  if (!modal) return '';
+  const r = (state.remotes || []).find(x => x.name === modal.name);
+  if (!r) return '';
+  const needFirst = !!r.needs_password;
+  const needSecond = !!r.encrypted && !!savedVal(modal.name, 'need_password2', false);
+  return `<div class="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h3>${esc(fmt('mountTitle', { name: modal.name }))}</h3>
+      <form data-modal-form>
+        <div class="fields">
+          ${needFirst ? `<div class="field">
+            <label for="rclone-password">${esc(t('labelPassword'))}</label>
+            <input id="rclone-password" name="password" type="password" autocomplete="current-password" placeholder="${esc(t('password'))}" />
+          </div>` : ''}
+          ${needSecond ? `<div class="field">
+            <label for="rclone-password2">${esc(t('labelPassword2'))}</label>
+            <input id="rclone-password2" name="password2" type="password" autocomplete="off" placeholder="${esc(t('password2'))}" />
+          </div>` : ''}
+        </div>
+        ${modal.error ? `<div class="modal-error">${esc(modal.error)}</div>` : ''}
+        <div class="modal-actions">
+          <button type="button" data-action="close-modal">${esc(t('cancel'))}</button>
+          <button type="submit" class="primary">${esc(t('confirm'))}</button>
+        </div>
+      </form>
+    </div>
+  </div>`;
+}
+
+function focusModal() {
+  requestAnimationFrame(() => {
+    const input = document.querySelector('form[data-modal-form] input[type="password"]');
+    if (input) input.focus();
   });
 }
 
+function closeModal() {
+  if (busy) return;
+  modal = null;
+  render();
+}
+
+function savedMountPayload(name) {
+  const mountpoint = optOn(name, 'mountpoint') ? String(savedVal(name, 'mountpoint', '')).trim() : '';
+  const extra = optOn(name, 'extra') ? String(savedVal(name, 'extra', '')).trim() : '';
+  return {
+    name,
+    mountpoint,
+    password: '',
+    password2: '',
+    extra,
+    read_only: !!savedVal(name, 'read_only', false),
+    allow_non_empty: !!savedVal(name, 'allow_non_empty', false),
+  };
+}
+
+async function submitModalMount(form) {
+  if (!modal || busy) return;
+  const name = modal.name;
+  const field = (n) => form.querySelector(`[name="${n}"]`);
+  const password = field('password');
+  const password2 = field('password2');
+  const payload = {
+    ...savedMountPayload(name),
+    password: password ? password.value : '',
+    password2: password2 ? password2.value : '',
+  };
+  busy = true;
+  const btn = form.querySelector('button[type="submit"]');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await api('/api/rclone/mount', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    modal = null;
+    note = ''; isErr = false;
+    if (res.status) state = { ok: true, ...res.status };
+    else await load();
+    busy = false;
+    render();
+    openMountpoint(name);
+  } catch (e) {
+    busy = false;
+    if (btn) btn.disabled = false;
+    if (modal) {
+      modal.error = e.message;
+      const errEl = form.querySelector('.modal-error');
+      if (errEl) errEl.textContent = e.message;
+      else form.querySelector('.fields')?.insertAdjacentHTML('afterend', `<div class="modal-error">${esc(e.message)}</div>`);
+    }
+  }
+}
+
 document.getElementById('app').addEventListener('click', (ev) => {
+  if (ev.target.classList && ev.target.classList.contains('modal-backdrop')) {
+    closeModal();
+    return;
+  }
   const btn = ev.target.closest('[data-action]');
   if (!btn || btn.disabled) return;
   const action = btn.dataset.action;
   const name = btn.dataset.name || '';
   if (action === 'refresh') {
     load();
-  } else if (action === 'open-mount') {
-    mountTarget = name;
+  } else if (action === 'toggle-mount') {
+    mountTarget = mountTarget === name ? null : name;
     note = ''; isErr = false;
     render();
-  } else if (action === 'cancel-mount') {
-    mountTarget = null;
-    render();
-  } else if (action === 'probe') {
-    doAction('/api/rclone/probe', { name });
+  } else if (action === 'quick-mount') {
+    const r = (state.remotes || []).find(x => x.name === name);
+    if (!r) return;
+    const needSecond = !!r.encrypted && !!savedVal(name, 'need_password2', false);
+    const needsInput = !!r.needs_password || needSecond;
+    if (needsInput) {
+      modal = { name, error: '' };
+      render();
+      focusModal();
+    } else {
+      doAction('/api/rclone/mount', savedMountPayload(name));
+    }
+  } else if (action === 'close-modal') {
+    closeModal();
   } else if (action === 'umount') {
     doAction('/api/rclone/umount', { name });
+  } else if (action === 'open-config') {
+    openConfig();
+  } else if (action === 'open-mountpoint') {
+    openMountpoint(name);
+  }
+});
+
+async function openMountpoint(name) {
+  try {
+    await api('/api/rclone/open-mountpoint', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+  } catch (e) {
+    note = e.message; isErr = true; render();
+  }
+}
+
+async function openConfig() {
+  try {
+    await api('/api/rclone/open-config', { method: 'POST' });
+    note = ''; isErr = false; render();
+  } catch (e) {
+    note = e.message; isErr = true; render();
+  }
+}
+
+document.getElementById('app').addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && modal) {
+    ev.preventDefault();
+    closeModal();
+    return;
+  }
+  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  const el = ev.target.closest('[data-action][role="button"]');
+  if (!el) return;
+  ev.preventDefault();
+  el.click();
+});
+
+document.getElementById('app').addEventListener('input', (ev) => {
+  const el = ev.target;
+  const form = el.closest && el.closest('form[data-config-form]');
+  if (!form || !el.name || el.type === 'password') return;
+  if (el.name === 'mountpoint' || el.name === 'extra') {
+    setSavedVal(form.dataset.name || '', el.name, el.value);
+  }
+});
+
+document.getElementById('app').addEventListener('change', (ev) => {
+  const el = ev.target;
+  const form = el.closest && el.closest('form[data-config-form]');
+  if (form && (el.name === 'read_only' || el.name === 'allow_non_empty' || el.name === 'need_password2')) {
+    setSavedVal(form.dataset.name || '', el.name, !!el.checked);
+  }
+  const cb = el.closest('[data-opt-toggle]');
+  if (!cb) return;
+  const name = cb.dataset.name || '';
+  const field = cb.dataset.optToggle;
+  setOptOn(name, field, cb.checked);
+  const input = cb.closest('.opt')?.querySelector(`[name="${field}"]`);
+  if (input) {
+    input.hidden = !cb.checked;
+    if (cb.checked) input.focus();
   }
 });
 
 document.getElementById('app').addEventListener('submit', (ev) => {
-  const form = ev.target.closest('form[data-mount-form]');
-  if (!form) return;
-  ev.preventDefault();
-  if (busy) return;
-  submitMount(form.dataset.name || '', form);
+  const modalForm = ev.target.closest('form[data-modal-form]');
+  if (modalForm) {
+    ev.preventDefault();
+    submitModalMount(modalForm);
+    return;
+  }
+  if (ev.target.closest('form[data-config-form]')) ev.preventDefault();
 });
 
 /* Host theme: the workbench posts { type: 'ihub:theme', theme } on load and on every switch. */

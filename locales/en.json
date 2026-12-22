@@ -4,6 +4,10 @@
   "cli.rclone.not_installed_hint": "brew install rclone (mounting also needs macFUSE / FUSE-T; an existing FUSE-T is enough)",
   "cli.rclone.config_unreadable": "Cannot read the rclone config: {error}",
   "cli.rclone.config_unreadable_hint": "Check that {path} is valid INI (`rclone config file` prints which one it uses)",
+  "cli.rclone.open_config_missing": "Config file does not exist: {path}",
+  "cli.rclone.open_config_missing_hint": "Create and edit it with `rclone config`",
+  "cli.rclone.open_config_failed": "Cannot open the config file: {error}",
+  "cli.rclone.open_config_failed_hint": "Open it manually: {path}",
   "cli.rclone.no_such_remote": "No such remote in the config: {name}",
   "cli.rclone.no_such_remote_hint": "`ihub rclone list` shows the list (use `rclone config` to edit the config)",
   "cli.rclone.no_such_remote_mount_hint": "`ihub rclone list` shows the list; add a remote with `rclone config`",
@@ -140,5 +144,12 @@
   "tile.mounts.title": "rclone mounts",
   "rclone.status.not_installed": "rclone is not installed",
   "rclone.status.mounted": "mounted: {count}",
-  "rclone.status.none": "Nothing mounted"
+  "rclone.status.none": "Nothing mounted",
+  "param.password2": "Second crypt password (salt; plaintext, this mount only)",
+  "cli.param.password2_stdin": "Read the second password (crypt salt) from stdin (never argv)",
+  "cli.rclone.mount_not_open": "{name} is not mounted right now",
+  "cli.rclone.mount_not_open_hint": "Mount it first, then open the mount folder ({name})",
+  "cli.rclone.mount_point_missing": "Mount folder does not exist: {path}",
+  "cli.rclone.open_mount_failed": "Cannot open the mount folder: {error}",
+  "cli.rclone.open_mount_failed_hint": "Open it manually: {path}"
 }

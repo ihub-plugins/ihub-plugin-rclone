@@ -5,6 +5,7 @@ Endpoints:
   - POST /api/rclone/mount    mount a remote (plaintext password via process env, never stored)
   - POST /api/rclone/umount   unmount
   - POST /api/rclone/probe    read the mount point once (root entries + capacity)
+  - POST /api/rclone/open-config  open rclone.conf in the system's default editor
 """
 
 from __future__ import annotations
@@ -12,7 +13,9 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import logging
+import os
 import pathlib
+import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -59,6 +62,7 @@ def mount(payload) -> dict[str, Any]:
     name = payload.get("name", "") if isinstance(payload, dict) else getattr(payload, "name", "")
     mountpoint = payload.get("mountpoint", "") if isinstance(payload, dict) else getattr(payload, "mountpoint", "")
     password = payload.get("password", "") if isinstance(payload, dict) else getattr(payload, "password", "")
+    password2 = payload.get("password2", "") if isinstance(payload, dict) else getattr(payload, "password2", "")
     read_only = bool(payload.get("read_only", False) if isinstance(payload, dict) else getattr(payload, "read_only", False))
     allow_non_empty = bool(payload.get("allow_non_empty", False) if isinstance(payload, dict) else getattr(payload, "allow_non_empty", False))
 
@@ -68,6 +72,7 @@ def mount(payload) -> dict[str, Any]:
         name.strip(),
         mountpoint=(mountpoint or "").strip() or None,
         password=password or None,
+        password2=password2 or None,
         read_only=read_only,
         allow_non_empty=allow_non_empty,
         extra_args=extra_args,
@@ -103,6 +108,66 @@ def _route_probe(payload) -> dict[str, Any]:
     return probe(name)
 
 
+def _open_path(path: pathlib.Path, *, text: bool = False) -> None:
+    if sys.platform == "darwin":
+        args = ["open"] + (["-t"] if text else []) + [str(path)]
+        subprocess.Popen(args)
+    elif sys.platform.startswith("win"):
+        os.startfile(str(path))  # noqa: S606 — local path, no shell
+    else:
+        subprocess.Popen(["xdg-open", str(path)])
+
+
+def open_config() -> dict[str, Any]:
+    path = rc.config_path()
+    if not path.is_file():
+        raise ToolError(
+            t("cli.rclone.open_config_missing", path=path),
+            hint=t("cli.rclone.open_config_missing_hint"),
+        )
+    try:
+        _open_path(path, text=True)
+    except OSError as exc:
+        raise ToolError(
+            t("cli.rclone.open_config_failed", error=exc),
+            hint=t("cli.rclone.open_config_failed_hint", path=path),
+        ) from exc
+    return {"ok": True, "path": str(path)}
+
+
+def _route_open_config() -> dict[str, Any]:
+    return open_config()
+
+
+def open_mountpoint(name: str) -> dict[str, Any]:
+    name = name.strip()
+    record = _call(rc.tracked, name)
+    point = pathlib.Path(record["mountpoint"])
+    if not _call(rc.is_mounted, rc._record_point(record)):
+        raise ToolError(
+            t("cli.rclone.mount_not_open", name=name),
+            hint=t("cli.rclone.mount_not_open_hint", name=name),
+        )
+    if not point.is_dir():
+        raise ToolError(
+            t("cli.rclone.mount_point_missing", path=point),
+            hint=t("cli.rclone.mount_not_open_hint", name=name),
+        )
+    try:
+        _open_path(point)
+    except OSError as exc:
+        raise ToolError(
+            t("cli.rclone.open_mount_failed", error=exc),
+            hint=t("cli.rclone.open_mount_failed_hint", path=point),
+        ) from exc
+    return {"ok": True, "name": name, "mountpoint": str(point)}
+
+
+def _route_open_mountpoint(payload) -> dict[str, Any]:
+    name = payload.get("name", "") if isinstance(payload, dict) else getattr(payload, "name", "")
+    return open_mountpoint(name)
+
+
 def _cli_status(json_out: bool = False):
     if json_out:
         return {"ok": True, **status()}
@@ -115,10 +180,11 @@ def _cli_list(json_out: bool = False) -> int:
 
 def _cli_mount(name: str, dir: str = None, read_only: bool = False,
                allow_non_empty: bool = False, password_stdin: bool = False,
-               extra: str = None) -> int:
+               password2_stdin: bool = False, extra: str = None) -> int:
     return rc.run("mount", _Args(name=name, dir=dir, read_only=read_only,
                                  allow_non_empty=allow_non_empty,
-                                 password_stdin=password_stdin, extra=extra))
+                                 password_stdin=password_stdin,
+                                 password2_stdin=password2_stdin, extra=extra))
 
 
 def _cli_umount(name: str, json_out: bool = False) -> int:
