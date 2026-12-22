@@ -6,12 +6,21 @@
 <title>Rclone</title>
 <style>
   :root {
+    color-scheme: dark;
     --bg: #0f1115; --surface: #171a21; --surface2: #1f242d; --border: #2a303c;
     --ink: #eef1f6; --ink2: #9aa3b2; --ink3: #6c7585; --accent: #4f8cff;
     --ok: #34d399; --warn: #fbbf24; --bad: #f87171;
   }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f6f7f9; --surface: #ffffff; --surface2: #f0f2f5; --border: #e2e6ed;
+    --ink: #111827; --ink2: #4b5563; --ink3: #9ca3af; --accent: #2563eb;
+    --ok: #059669; --warn: #d97706; --bad: #dc2626;
+  }
+  /* Standalone visit: no host theme message, follow the OS preference. */
   @media (prefers-color-scheme: light) {
-    :root {
+    :root:not([data-theme]) {
+      color-scheme: light;
       --bg: #f6f7f9; --surface: #ffffff; --surface2: #f0f2f5; --border: #e2e6ed;
       --ink: #111827; --ink2: #4b5563; --ink3: #9ca3af; --accent: #2563eb;
       --ok: #059669; --warn: #d97706; --bad: #dc2626;
@@ -152,7 +161,7 @@ function render() {
 
   let html = `<div class="row" style="margin-bottom:12px">
     <div class="muted">${installed ? `rclone ${esc(state.rclone.version || '')} · <code>${esc(state.config_path || '')}</code>` : esc(t('notInstalled'))}</div>
-    <button onclick="load()" ${busy ? 'disabled' : ''}>${esc(t('refresh'))}</button>
+    <button data-action="refresh" ${busy ? 'disabled' : ''}>${esc(t('refresh'))}</button>
   </div>`;
 
   if (note) html += `<div class="note ${isErr ? 'err' : ''}">${esc(note)}</div>`;
@@ -174,16 +183,16 @@ function render() {
           </div>
           <div class="row">
             ${isMounted ? `
-              <button onclick="doAction('/api/rclone/probe', {name: ${JSON.stringify(r.name)}})" ${busy ? 'disabled' : ''}>${esc(t('probe'))}</button>
-              <button onclick="doAction('/api/rclone/umount', {name: ${JSON.stringify(r.name)}})" ${busy ? 'disabled' : ''}>${esc(t('unmount'))}</button>
+              <button data-action="probe" data-name="${esc(r.name)}" ${busy ? 'disabled' : ''}>${esc(t('probe'))}</button>
+              <button data-action="umount" data-name="${esc(r.name)}" ${busy ? 'disabled' : ''}>${esc(t('unmount'))}</button>
             ` : `
-              <button class="primary" onclick="mountTarget = ${JSON.stringify(r.name)}; render()" ${busy || !installed ? 'disabled' : ''}>${esc(t('mount'))}</button>
+              <button class="primary" data-action="open-mount" data-name="${esc(r.name)}" ${busy || !installed ? 'disabled' : ''}>${esc(t('mount'))}</button>
             `}
           </div>
         </div>
         ${m ? `<div class="muted" style="margin-top:6px"><code>${esc(m.mountpoint)}</code> · PID ${esc(m.pid || '—')}</div>` : ''}
         ${mountTarget === r.name ? `
-          <form onsubmit="event.preventDefault(); submitMount(${JSON.stringify(r.name)}, this)" style="margin-top:10px">
+          <form data-mount-form data-name="${esc(r.name)}" style="margin-top:10px">
             <div class="grid">
               <input name="mountpoint" placeholder="${esc(t('mountpoint'))}" />
               ${r.needs_password ? `<input name="password" type="password" placeholder="${esc(t('password'))}" />` : ''}
@@ -195,7 +204,7 @@ function render() {
                 <label class="chk"><input type="checkbox" name="allow_non_empty" /> ${esc(t('allowNonEmpty'))}</label>
               </div>
               <div class="row">
-                <button type="button" onclick="mountTarget = null; render()">${esc(t('cancel'))}</button>
+                <button type="button" data-action="cancel-mount">${esc(t('cancel'))}</button>
                 <button type="submit" class="primary" ${busy ? 'disabled' : ''}>${esc(t('confirmMount'))}</button>
               </div>
             </div>
@@ -217,21 +226,70 @@ function render() {
 }
 
 function submitMount(name, form) {
+  const field = (n) => form.querySelector(`[name="${n}"]`);
+  const mountpoint = field('mountpoint');
+  const password = field('password');
+  const extra = field('extra');
+  const readOnly = field('read_only');
+  const allowNonEmpty = field('allow_non_empty');
   doAction('/api/rclone/mount', {
     name,
-    mountpoint: form.mountpoint.value.trim(),
-    password: form.password ? form.password.value : '',
-    extra: form.extra.value.trim(),
-    read_only: form.read_only.checked,
-    allow_non_empty: form.allow_non_empty.checked,
+    mountpoint: mountpoint ? mountpoint.value.trim() : '',
+    password: password ? password.value : '',
+    extra: extra ? extra.value.trim() : '',
+    read_only: !!(readOnly && readOnly.checked),
+    allow_non_empty: !!(allowNonEmpty && allowNonEmpty.checked),
   });
 }
 
+document.getElementById('app').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-action]');
+  if (!btn || btn.disabled) return;
+  const action = btn.dataset.action;
+  const name = btn.dataset.name || '';
+  if (action === 'refresh') {
+    load();
+  } else if (action === 'open-mount') {
+    mountTarget = name;
+    note = ''; isErr = false;
+    render();
+  } else if (action === 'cancel-mount') {
+    mountTarget = null;
+    render();
+  } else if (action === 'probe') {
+    doAction('/api/rclone/probe', { name });
+  } else if (action === 'umount') {
+    doAction('/api/rclone/umount', { name });
+  }
+});
+
+document.getElementById('app').addEventListener('submit', (ev) => {
+  const form = ev.target.closest('form[data-mount-form]');
+  if (!form) return;
+  ev.preventDefault();
+  if (busy) return;
+  submitMount(form.dataset.name || '', form);
+});
+
+/* Host theme: the workbench posts { type: 'ihub:theme', theme } on load and on every switch. */
+function applyTheme(theme) {
+  if (theme !== 'light' && theme !== 'dark') return;
+  document.documentElement.dataset.theme = theme;
+}
+window.addEventListener('message', (e) => {
+  if (e.source !== window.parent) return;
+  const m = e.data;
+  if (m && typeof m === 'object' && m.type === 'ihub:theme') applyTheme(m.theme);
+});
+
 (async () => {
   try {
-    const s = await api('/api/settings');
-    if (s && s.settings && String(s.settings.language || '').startsWith('zh')) lang = 'zh';
+    // /api/settings answers { ok, settings: { ui_language, … } } — the language lives one level down.
+    const payload = await api('/api/settings');
+    const settings = (payload && (payload.settings || payload)) || {};
+    lang = String(settings.ui_language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
   } catch {}
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   await load();
 })();
 </script>
