@@ -1,6 +1,6 @@
 {
   "id": "rclone",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "name": {
     "en": "Rclone disks",
     "zh-CN": "Rclone 磁盘"
@@ -10,7 +10,9 @@
     "zh-CN": "挂载 rclone 配置里的远端（含加密盘），并盯着挂载本身（纯 Go 实现）"
   },
   "icon": "server",
-  "command": ["./rclone"],
+  "command": [
+    "./rclone"
+  ],
   "transport": "auto",
   "panel": "panel",
   "cache_ttl_seconds": 60,
