@@ -1,0 +1,31 @@
+{
+  "id": "rclone",
+  "version": "1.0.0",
+  "name": {
+    "en": "Rclone disks",
+    "zh-CN": "Rclone 磁盘"
+  },
+  "description": {
+    "en": "Mount rclone remotes (encrypted or plain) and watch the mounts (pure Go)",
+    "zh-CN": "挂载 rclone 配置里的远端（含加密盘），并盯着挂载本身（纯 Go 实现）"
+  },
+  "icon": "server",
+  "command": ["./rclone"],
+  "transport": "auto",
+  "panel": "panel",
+  "cache_ttl_seconds": 60,
+  "idle_timeout_seconds": 180,
+  "api_prefixes": [
+    "/api/rclone"
+  ],
+  "tiles": [
+    {
+      "id": "cells",
+      "title": {
+        "en": "rclone mounts",
+        "zh-CN": "rclone 挂载"
+      },
+      "path": "/tile/cells"
+    }
+  ]
+}
