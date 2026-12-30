@@ -151,5 +151,14 @@
   "cli.rclone.mount_not_open_hint": "Mount it first, then open the mount folder ({name})",
   "cli.rclone.mount_point_missing": "Mount folder does not exist: {path}",
   "cli.rclone.open_mount_failed": "Cannot open the mount folder: {error}",
-  "cli.rclone.open_mount_failed_hint": "Open it manually: {path}"
+  "cli.rclone.open_mount_failed_hint": "Open it manually: {path}",
+  "cli.text.headline": "rclone status ({version})\nconfig: {path}",
+  "cli.text.summary": "Mounted {mounted} / {total} configured remotes",
+  "cli.text.section_remotes": "Remotes:",
+  "cli.text.remotes_empty": "(no remotes in rclone config)",
+  "cli.text.state_mounted": "mounted",
+  "cli.text.state_unmounted": "not mounted",
+  "cli.text.read_issue": "read issue",
+  "cli.text.tag_readonly": "read-only",
+  "cli.text.target_label": "target"
 }

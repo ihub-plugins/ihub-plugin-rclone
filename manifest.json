@@ -29,5 +29,155 @@
       },
       "path": "/tile/cells"
     }
-  ]
+  ],
+  "cli": {
+    "command": "rclone",
+    "help": {
+      "en": "Rclone mounts and status",
+      "zh-CN": "Rclone 挂载与状态查询"
+    },
+    "subcommands": [
+      {
+        "name": "status",
+        "help": {
+          "en": "Show mounted disks and configured remotes (same as list)",
+          "zh-CN": "查看挂载盘与远端状态（同 list）"
+        },
+        "method": "GET",
+        "path": "/api/rclone"
+      },
+      {
+        "name": "list",
+        "help": {
+          "en": "Show mount status and configured remotes",
+          "zh-CN": "查看挂载状态与已配置远端"
+        },
+        "method": "GET",
+        "path": "/api/rclone"
+      },
+      {
+        "name": "umount",
+        "help": {
+          "en": "Unmount a mounted remote",
+          "zh-CN": "卸载已挂载的远端"
+        },
+        "method": "POST",
+        "path": "/api/rclone/umount",
+        "params": [
+          {
+            "name": "name",
+            "positional": true,
+            "help": {
+              "en": "Remote name (without :)",
+              "zh-CN": "远端名称（不带冒号）"
+            }
+          }
+        ]
+      },
+      {
+        "name": "mount",
+        "help": {
+          "en": "Mount an rclone remote",
+          "zh-CN": "挂载 rclone 远端"
+        },
+        "method": "POST",
+        "path": "/api/rclone/mount",
+        "timeout_seconds": 120,
+        "params": [
+          {
+            "name": "name",
+            "positional": true,
+            "help": {
+              "en": "Remote name (without :)",
+              "zh-CN": "远端名称（不带冒号）"
+            }
+          },
+          {
+            "name": "mountpoint",
+            "short": "m",
+            "in": "body",
+            "help": {
+              "en": "Mount directory (optional)",
+              "zh-CN": "挂载目录（可选）"
+            }
+          },
+          {
+            "name": "password",
+            "in": "body",
+            "help": {
+              "en": "Password for password-protected remote",
+              "zh-CN": "有密码保护远端的密码"
+            }
+          },
+          {
+            "name": "read_only",
+            "short": "r",
+            "type": "bool",
+            "default": false,
+            "in": "body",
+            "help": {
+              "en": "Mount read-only",
+              "zh-CN": "以只读方式挂载"
+            }
+          },
+          {
+            "name": "allow_non_empty",
+            "type": "bool",
+            "default": false,
+            "in": "body",
+            "help": {
+              "en": "Allow non-empty mount directory",
+              "zh-CN": "允许挂载到非空目录"
+            }
+          },
+          {
+            "name": "extra",
+            "in": "body",
+            "help": {
+              "en": "Extra rclone mount arguments",
+              "zh-CN": "附加 rclone 挂载参数"
+            }
+          }
+        ]
+      },
+      {
+        "name": "probe",
+        "help": {
+          "en": "Probe read/write availability of a mount",
+          "zh-CN": "探测挂载点读写可用性"
+        },
+        "method": "POST",
+        "path": "/api/rclone/probe",
+        "params": [
+          {
+            "name": "name",
+            "positional": true,
+            "help": {
+              "en": "Remote name (without :)",
+              "zh-CN": "远端名称（不带冒号）"
+            }
+          }
+        ]
+      },
+      {
+        "name": "open-mountpoint",
+        "help": {
+          "en": "Open the mounted directory in Finder",
+          "zh-CN": "在文件管理器中打开挂载目录"
+        },
+        "method": "POST",
+        "path": "/api/rclone/open-mountpoint",
+        "params": [
+          {
+            "name": "name",
+            "positional": true,
+            "help": {
+              "en": "Remote name (without :)",
+              "zh-CN": "远端名称（不带冒号）"
+            }
+          }
+        ]
+      }
+    ]
+  }
 }

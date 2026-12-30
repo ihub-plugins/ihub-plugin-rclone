@@ -151,5 +151,14 @@
   "cli.rclone.mount_not_open_hint": "先挂载再打开挂载文件夹（{name}）",
   "cli.rclone.mount_point_missing": "挂载文件夹不存在：{path}",
   "cli.rclone.open_mount_failed": "打不开挂载文件夹：{error}",
-  "cli.rclone.open_mount_failed_hint": "手动打开：{path}"
+  "cli.rclone.open_mount_failed_hint": "手动打开：{path}",
+  "cli.text.headline": "rclone 状态（{version}）\n配置文件：{path}",
+  "cli.text.summary": "已挂载 {mounted} / 配置中共 {total} 个远端",
+  "cli.text.section_remotes": "远端列表：",
+  "cli.text.remotes_empty": "（配置里没有远端）",
+  "cli.text.state_mounted": "已挂载",
+  "cli.text.state_unmounted": "未挂载",
+  "cli.text.read_issue": "读取异常",
+  "cli.text.tag_readonly": "只读",
+  "cli.text.target_label": "目标"
 }

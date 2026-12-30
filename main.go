@@ -68,7 +68,9 @@ func NewHandler() http.Handler {
 	mux.HandleFunc("GET /api/rclone", func(w http.ResponseWriter, r *http.Request) {
 		locale := kit.Locale(r)
 		eng.ensureStarted(locale)
-		kit.WriteJSON(w, http.StatusOK, mergeOK(eng.status(false, locale)))
+		st := eng.status(false, locale)
+		st["text"] = statusCLIText(st, locale)
+		kit.WriteJSON(w, http.StatusOK, mergeOK(st))
 	})
 
 	mux.HandleFunc("POST /api/rclone/mount", func(w http.ResponseWriter, r *http.Request) {
@@ -96,7 +98,7 @@ func NewHandler() http.Handler {
 			return
 		}
 		kit.WriteJSON(w, http.StatusOK, map[string]any{
-			"ok": true, "mounted": rec, "status": eng.status(false, locale),
+			"ok": true, "mounted": rec, "status": eng.status(false, locale), "text": mountCLIText(rec, locale),
 		})
 	})
 
@@ -115,6 +117,7 @@ func NewHandler() http.Handler {
 		}
 		out := mergeOK(res)
 		out["status"] = eng.status(false, locale)
+		out["text"] = umountCLIText(res, locale)
 		kit.WriteJSON(w, http.StatusOK, out)
 	})
 
@@ -132,7 +135,7 @@ func NewHandler() http.Handler {
 			return
 		}
 		kit.WriteJSON(w, http.StatusOK, map[string]any{
-			"ok": true, "probe": p, "status": eng.status(false, locale),
+			"ok": true, "probe": p, "status": eng.status(false, locale), "text": probeCLIText(p, strings.TrimSpace(body.Name), locale),
 		})
 	})
 
