@@ -91,8 +91,7 @@ func expandHome(p string) string {
 	return p
 }
 
-func configDir() string { return kit.ConfigRoot() }
-func statePath() string { return filepath.Join(configDir(), "rclone.state.json") }
+func statePath() string { return pluginDataPath("rclone.state.json") }
 
 func configPath() string {
 	if env := strings.TrimSpace(os.Getenv("RCLONE_CONFIG")); env != "" {
@@ -839,4 +838,21 @@ func firstNonEmptyStr(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+func pluginDataPath(fileName string) string {
+	dir := strings.TrimSpace(os.Getenv("IHUB_DATA_DIR"))
+	if dir == "" {
+		dir = filepath.Join(kit.ConfigRoot(), "data", "rclone")
+	}
+	target := filepath.Join(dir, fileName)
+	if _, err := os.Stat(target); os.IsNotExist(err) {
+		legacy := filepath.Join(kit.ConfigRoot(), fileName)
+		if fi, lerr := os.Stat(legacy); lerr == nil && !fi.IsDir() {
+			if os.MkdirAll(filepath.Dir(target), 0o755) == nil {
+				_ = os.Rename(legacy, target)
+			}
+		}
+	}
+	return target
 }
