@@ -16,6 +16,7 @@
   ],
   "transport": "auto",
   "panel": "panel",
+  "launcher": { "quick_panel": "panel/quick.html" },
   "cache_ttl_seconds": 60,
   "idle_timeout_seconds": 180,
   "api_prefixes": [

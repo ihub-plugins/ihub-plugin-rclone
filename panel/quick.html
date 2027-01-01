@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rclone</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: transparent; --surface: #171a21; --surface2: #1f242d; --border: #2a303c;
+    --ink: #eef1f6; --ink2: #9aa3b2; --accent: #4f8cff; --ok: #34d399; --bad: #f87171; --warn: #fbbf24;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --surface: #ffffff; --surface2: #f0f2f5; --border: #e2e6ed;
+    --ink: #111827; --ink2: #4b5563; --accent: #2563eb; --ok: #059669; --bad: #dc2626; --warn: #d97706;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden;
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+  body { display: flex; flex-direction: column; padding: 10px 12px; gap: 8px; }
+  .top { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+  input { background: var(--surface); border: 1px solid var(--border); color: var(--ink);
+    border-radius: 8px; padding: 7px 10px; font-size: 14px; width: 100%; }
+  input[type="text"] { flex: 1; min-width: 0; }
+  html[data-surface="launcher"] .top { justify-content: flex-end; }
+  input:focus { outline: 2px solid var(--accent); }
+  button { cursor: pointer; border: 1px solid var(--border); background: var(--surface2); color: var(--ink);
+    border-radius: 7px; padding: 5px 10px; font-size: 12px; flex-shrink: 0; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .remote { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--surface); }
+  .remote.is-sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .rhead { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+  .rname { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rpath { color: var(--ink2); font-size: 11.5px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, monospace; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 99px; font-size: 11px; background: var(--surface2); color: var(--ink2); }
+  .badge.ok { color: var(--ok); }
+  .badge.warn { color: var(--warn); }
+  .status { font-size: 12px; color: var(--ink2); flex-shrink: 0; white-space: pre-wrap; word-break: break-word; }
+  .status.err { color: var(--bad); }
+  .hint { font-size: 11.5px; color: var(--ink2); flex-shrink: 0; }
+  .empty { text-align: center; color: var(--ink2); padding: 24px 8px; }
+  .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.42); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .modal { width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: 0 12px 32px rgba(0,0,0,.25); }
+  .modal h3 { margin: 0 0 8px; font-size: 14px; }
+  .modal label { display: block; font-size: 12px; color: var(--ink2); margin: 8px 0 4px; }
+  .modal .note { font-size: 11.5px; color: var(--ink2); margin-top: 8px; }
+  .modal .err { font-size: 12px; color: var(--bad); margin-top: 8px; white-space: pre-wrap; }
+  .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  html[data-surface="launcher"] #q { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <input id="q" type="text" autocomplete="off" spellcheck="false" />
+    <button id="refreshBtn" type="button"></button>
+  </div>
+  <div id="list" class="list"></div>
+  <div id="status" class="status"></div>
+  <div class="hint" id="hint"></div>
+  <div id="modalRoot"></div>
+
+<script>
+const STRINGS = {
+  en: {
+    placeholder: 'Filter remotes…', refresh: 'Refresh', mounted: 'Mounted', unmounted: 'Not mounted',
+    warming: 'Warming…', mount: 'Mount', unmount: 'Unmount', open: 'Open folder', probe: 'Probe',
+    empty: 'No matching remotes.', mountHint: 'Password needed — enter it right here or press ⌘O for full panel',
+    hint: '↑↓ Select · Enter mount / open folder · Esc back to search',
+    pwTitle: 'Mount {name}', password: 'Password', password2: 'Second password (optional)',
+    pwNote: 'Used only for this mount — not saved to config or keychain.',
+    cancel: 'Cancel', confirm: 'Mount', pwRequired: 'Please enter password', mounting: 'Mounting…',
+  },
+  'zh-CN': {
+    placeholder: '筛选远端名称…', refresh: '刷新', mounted: '已挂载', unmounted: '未挂载',
+    warming: '预热中…', mount: '挂载', unmount: '卸载', open: '打开目录', probe: '测速',
+    empty: '没有匹配的远端。', mountHint: '需要密码 —— 可在弹出框直接输入本次密码，或按 ⌘O 去完整面板',
+    hint: '↑↓ 选择 · Enter 挂载 / 打开目录 · Esc 返回搜索',
+    pwTitle: '挂载 {name}', password: '密码', password2: '第二密码（没有可留空）',
+    pwNote: '仅用于本次挂载，不写入 rclone 配置或钥匙串。',
+    cancel: '取消', confirm: '挂载', pwRequired: '请填写密码', mounting: '挂载中…',
+  },
+};
+const params = new URLSearchParams(location.search);
+if (params.get('surface') === 'launcher') document.documentElement.dataset.surface = 'launcher';
+const parentOrigin = (() => {
+  try {
+    if (location.ancestorOrigins && location.ancestorOrigins[0]) return location.ancestorOrigins[0];
+    return new URL(document.referrer).origin || '*';
+  } catch { return '*'; }
+})();
+const tellHost = (msg) => { if (window.parent !== window) window.parent.postMessage(msg, parentOrigin); };
+
+let lang = 'zh-CN';
+const t = (k, vars = {}) => {
+  const s = (STRINGS[lang] && STRINGS[lang][k]) || STRINGS.en[k] || k;
+  return s.replace(/\{(\w+)\}/g, (_, k2) => (k2 in vars ? vars[k2] : `{${k2}}`));
+};
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let allRemotes = [];
+let filtered = [];
+let sel = 0;
+let busy = false;
+let pwModal = null; // { name, error }
+
+function paintLabels() {
+  $('q').placeholder = t('placeholder');
+  $('refreshBtn').textContent = t('refresh');
+  $('hint').textContent = t('hint');
+}
+
+function applyFilter() {
+  const q = $('q').value.trim().toLowerCase();
+  filtered = allRemotes.filter((r) => !q || String(r.name).toLowerCase().includes(q) || String(r.type || '').toLowerCase().includes(q));
+  if (sel >= filtered.length) sel = 0;
+  render();
+}
+
+function render() {
+  if (!filtered.length) {
+    $('list').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`;
+  } else {
+    $('list').innerHTML = filtered.map((r, i) => {
+      const stCls = r.mounted ? (r.warming ? 'warn' : 'ok') : '';
+      const stLabel = r.mounted ? (r.warming ? t('warming') : t('mounted')) : t('unmounted');
+      return `<div class="remote${i === sel ? ' is-sel' : ''}" data-idx="${i}">
+        <div class="rhead">
+          <span class="rname">${esc(r.name)}</span>
+          <span class="badge">${esc(r.type || '')}</span>
+          <span class="badge ${stCls}">${esc(stLabel)}</span>
+          ${r.mounted
+            ? `<button type="button" class="primary" data-act="open" data-name="${esc(r.name)}">${esc(t('open'))}</button>
+               <button type="button" data-act="umount" data-name="${esc(r.name)}">${esc(t('unmount'))}</button>`
+            : `<button type="button" class="primary" data-act="mount" data-name="${esc(r.name)}">${esc(t('mount'))}</button>`}
+          ${r.mounted ? `<button type="button" data-act="probe" data-name="${esc(r.name)}">${esc(t('probe'))}</button>` : ''}
+        </div>
+        <div class="rpath">${esc(r.mounted ? r.mountpoint : (r.target || ''))}</div>
+      </div>`;
+    }).join('');
+
+    $('list').querySelectorAll('.remote').forEach((el) => {
+      el.addEventListener('click', (ev) => {
+        if (ev.target.closest('button') || pwModal) return;
+        const idx = Number(el.dataset.idx);
+        if (idx >= 0 && idx < filtered.length) sel = idx;
+        render();
+      });
+    });
+    $('list').querySelectorAll('button[data-act]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        runAction(btn.dataset.act, btn.dataset.name);
+      });
+    });
+    const active = $('list').querySelector('.remote.is-sel');
+    if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest' });
+  }
+  renderModal();
+}
+
+function renderModal() {
+  const root = $('modalRoot');
+  if (!pwModal) { root.innerHTML = ''; return; }
+  const r = allRemotes.find((x) => x.name === pwModal.name);
+  const showSecond = r && (!!r.needs_password2 || !!r.encrypted);
+  root.innerHTML = `<div class="backdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h3>${esc(t('pwTitle', { name: pwModal.name }))}</h3>
+      <form id="pwForm">
+        <label for="pw1">${esc(t('password'))}</label>
+        <input id="pw1" name="password" type="password" autocomplete="off" />
+        ${showSecond ? `<label for="pw2">${esc(t('password2'))}</label>
+        <input id="pw2" name="password2" type="password" autocomplete="off" />` : ''}
+        ${pwModal.error ? `<div class="err">${esc(pwModal.error)}</div>` : ''}
+        <div class="note">${esc(t('pwNote'))}</div>
+        <div class="actions">
+          <button type="button" id="pwCancel">${esc(t('cancel'))}</button>
+          <button type="submit" class="primary" id="pwSubmit">${esc(t('confirm'))}</button>
+        </div>
+      </form>
+    </div>
+  </div>`;
+  $('pwForm').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    submitPasswordMount();
+  });
+  $('pwCancel').addEventListener('click', () => closePwModal());
+  setTimeout(() => { const el = $('pw1'); if (el) el.focus(); }, 20);
+}
+
+function openPwModal(name, error) {
+  pwModal = { name, error: error || '' };
+  render();
+}
+
+function closePwModal() {
+  pwModal = null;
+  render();
+  $('q').focus();
+}
+
+async function submitPasswordMount() {
+  if (!pwModal || busy) return;
+  const name = pwModal.name;
+  const password = ($('pw1') && $('pw1').value) || '';
+  const password2 = ($('pw2') && $('pw2').value) || '';
+  if (!password.trim()) {
+    pwModal = { name, error: t('pwRequired') };
+    render();
+    return;
+  }
+  // Wipe the input values from DOM before awaiting network; values only live in local vars.
+  $('pw1').value = '';
+  if ($('pw2')) $('pw2').value = '';
+  pwModal = null;
+  render();
+  await doMount(name, password, password2);
+}
+
+async function apiPost(path, body) {
+  const res = await fetch(path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    const err = new Error(data.error || `HTTP ${res.status}`);
+    err.hint = data.hint || '';
+    throw err;
+  }
+  return data;
+}
+
+async function load() {
+  try {
+    const res = await fetch('/api/rclone', { cache: 'no-store' });
+    const data = await res.json();
+    allRemotes = Array.isArray(data.remotes) ? data.remotes : [];
+    applyFilter();
+  } catch (e) {
+    $('status').textContent = String(e.message || e);
+    $('status').className = 'status err';
+  }
+}
+
+async function doMount(name, password, password2) {
+  if (busy) return;
+  busy = true;
+  render();
+  $('status').className = 'status';
+  $('status').textContent = t('mounting');
+  try {
+    await apiPost('/api/rclone/mount', { name, password, password2 });
+    await load();
+    $('status').textContent = `${t('mounted')}: ${name}`;
+  } catch (e) {
+    await load();
+    openPwModal(name, `${e.message}${e.hint ? '\n' + e.hint : ''}`);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+async function runAction(act, name) {
+  if (busy || !name) return;
+  if (act === 'mount') {
+    const r = allRemotes.find((x) => x.name === name);
+    if (r && r.needs_password && !r.stored_secret) {
+      openPwModal(name, '');
+      return;
+    }
+    await doMount(name, '', '');
+    return;
+  }
+  busy = true;
+  $('status').className = 'status';
+  $('status').textContent = '…';
+  try {
+    if (act === 'umount') {
+      await apiPost('/api/rclone/umount', { name });
+      await load();
+    } else if (act === 'open') {
+      await apiPost('/api/rclone/open-mountpoint', { name });
+      tellHost({ type: 'ihub:close' });
+      return;
+    } else if (act === 'probe') {
+      const res = await apiPost('/api/rclone/probe', { name });
+      const line = String(res.text || '').split('\n')[0] || name;
+      $('status').textContent = line;
+    }
+  } catch (e) {
+    $('status').textContent = e.message + (e.hint ? `\n${e.hint}` : '');
+    $('status').className = 'status err';
+    await load();
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+function primaryAction() {
+  if (pwModal) return;
+  const r = filtered[sel];
+  if (!r || busy) return;
+  runAction(r.mounted ? 'open' : 'mount', r.name);
+}
+
+$('q').addEventListener('input', () => { sel = 0; applyFilter(); });
+$('refreshBtn').addEventListener('click', load);
+window.addEventListener('keydown', (e) => {
+  if (pwModal) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!busy) closePwModal(); }
+    return;
+  }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tellHost({ type: 'ihub:back' }); return; }
+  if (e.key === 'ArrowDown') { e.preventDefault(); if (filtered.length) { sel = (sel + 1) % filtered.length; render(); } }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); if (filtered.length) { sel = (sel - 1 + filtered.length) % filtered.length; render(); } }
+  else if (e.key === 'Enter') { e.preventDefault(); primaryAction(); }
+}, true);
+
+function applyTheme(theme) {
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+}
+window.addEventListener('message', (e) => {
+  if (e.source !== window.parent) return;
+  const m = e.data;
+  if (!m || typeof m !== 'object') return;
+  if (m.type === 'ihub:theme') applyTheme(m.theme);
+  if (m.type === 'ihub:focus-input') { if (!pwModal) $('q').focus(); }
+  if (m.type === 'ihub:init') {
+    applyTheme(m.theme);
+    if ((m.lang === 'en' || m.lang === 'zh-CN') && m.lang !== lang) {
+      lang = m.lang;
+      document.documentElement.lang = lang;
+      paintLabels();
+      render();
+    }
+  }
+  if (m.type === 'ihub:query-change' && !pwModal) {
+    $('q').value = typeof m.query === 'string' ? m.query : '';
+    sel = 0;
+    applyFilter();
+  }
+  if (m.type === 'ihub:command-submit') {
+    if (pwModal) submitPasswordMount();
+    else primaryAction();
+  }
+});
+
+lang = navigator.language && navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
+document.documentElement.lang = lang;
+paintLabels();
+load();
+window.addEventListener('load', () => {
+  tellHost({ type: 'ihub:ready' });
+  setTimeout(() => { if (!pwModal) $('q').focus(); }, 40);
+});
+</script>
+</body>
+</html>
