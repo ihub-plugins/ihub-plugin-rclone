@@ -9,7 +9,8 @@
     "en": "Mount rclone remotes (encrypted or plain) and watch the mounts (pure Go)",
     "zh-CN": "挂载 rclone 配置里的远端（含加密盘），并盯着挂载本身（纯 Go 实现）"
   },
-  "icon": "server",
+  "icon": "rclone",
+  "app_icon": "icon.svg",
   "command": [
     "./rclone"
   ],
