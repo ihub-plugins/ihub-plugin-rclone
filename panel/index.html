@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Rclone</title>
+<link rel="icon" type="image/svg+xml" href="app-icon.svg">
 <style>
   :root {
     color-scheme: dark;
@@ -27,7 +28,10 @@
     }
   }
   * { box-sizing: border-box; }
-  #app { max-width: 880px; margin: 0 auto; }
+  #app, .brand-header { max-width: 880px; margin: 0 auto; }
+  .brand-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .brand-header img { width: 28px; height: 28px; flex: none; display: block; }
+  .brand-header h1 { font-size: 17px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
   body { margin: 0; padding: 16px; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
@@ -74,10 +78,12 @@
 </style>
 </head>
 <body>
+<header class="brand-header"><img src="app-icon.svg" alt="" width="28" height="28" /><h1 id="appTitle">Rclone disks</h1></header>
 <div id="app"></div>
 <script>
 const I18N = {
   en: {
+    appTitle: 'Rclone disks',
     loading: 'Loading rclone status…',
     notInstalled: 'rclone is not installed on this machine.',
     refresh: 'Refresh',
@@ -107,6 +113,7 @@ const I18N = {
     optExtra: 'Extra args',
   },
   zh: {
+    appTitle: 'Rclone 磁盘',
     loading: '读取挂载状态…',
     notInstalled: '本机未安装 rclone。',
     refresh: '刷新',
@@ -220,6 +227,8 @@ async function doAction(path, body) {
 
 function render() {
   const root = document.getElementById('app');
+  document.getElementById('appTitle').textContent = t('appTitle');
+  document.title = t('appTitle');
   if (!state) {
     root.innerHTML = `<div class="card muted">${esc(t('loading'))}</div>`;
     return;
